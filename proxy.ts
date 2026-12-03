@@ -1,23 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const firebaseAuthDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "lesrecettesdenico-51466.firebaseapp.com";
 const isDev = process.env.NODE_ENV !== "production";
 
 // Scripts run only with the per-request nonce; 'strict-dynamic' extends that
-// trust to what they load themselves (Google sign-in, Analytics). The host
-// names are a fallback for browsers that do not support 'strict-dynamic'.
+// trust to what they load themselves (Vercel Analytics, served from the site).
+// Google sign-in is a full-page redirect handled by the server: no Google script runs here.
 function contentSecurityPolicy(nonce: string) {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""} https://apis.google.com https://www.googletagmanager.com`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.google-analytics.com https://*.googletagmanager.com",
+    "img-src 'self' data: blob:",
     "font-src 'self' data:",
     // 'strict-dynamic' makes script-src ignore 'self', so the service worker needs its own rule.
     "worker-src 'self'",
     "manifest-src 'self'",
-    `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${isDev ? " ws:" : ""}`,
-    `frame-src https://${firebaseAuthDomain} https://accounts.google.com`,
+    `connect-src 'self'${isDev ? " ws:" : ""}`,
+    "frame-src 'none'",
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",

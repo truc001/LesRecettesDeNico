@@ -1,37 +1,31 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import type { User } from "firebase/auth";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { getFirebaseAuth } from "@/lib/firebase-client";
+import { startGoogleSignIn, type SessionUser } from "@/lib/use-session";
 
-export function ShareRecipeDialog({ user, categories, onSignIn }: { user: User | null; categories: string[]; onSignIn: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
+export function ShareRecipeDialog({ user, categories, open, onOpenChange }: { user: SessionUser | null; categories: string[]; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [signingIn, setSigningIn] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-  async function signIn() {
+  function signIn() {
     setSigningIn(true); setError("");
-    try { await onSignIn(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Connexion Google impossible."); }
-    finally { setSigningIn(false); }
+    startGoogleSignIn("share");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true); setError("");
     try {
-      const token = await getFirebaseAuth().currentUser?.getIdToken();
-      if (!token) throw new Error("Votre session Google a expiré. Reconnectez-vous.");
       const form = new FormData(event.currentTarget);
       const payload = Object.fromEntries(["title", "category", "description", "duration", "servings", "ingredients", "steps", "contributor", "website"].map((field) => [field, String(form.get(field) ?? "")]));
-      const response = await fetch("/api/submissions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+      const response = await fetch("/api/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Impossible d’envoyer cette recette.");
       setSubmitted(true);
@@ -39,7 +33,7 @@ export function ShareRecipeDialog({ user, categories, onSignIn }: { user: User |
     finally { setSaving(false); }
   }
 
-  return <Dialog open={open} onOpenChange={(nextOpen) => { setOpen(nextOpen); if (!nextOpen) { setSubmitted(false); setError(""); } }}>
+  return <Dialog open={open} onOpenChange={(nextOpen) => { onOpenChange(nextOpen); if (!nextOpen) { setSubmitted(false); setError(""); } }}>
     <DialogTrigger asChild><Button variant="outline" className="share-button"><Plus size={17} /> Proposer une recette</Button></DialogTrigger>
     <DialogContent className="community-dialog">
       <DialogHeader>

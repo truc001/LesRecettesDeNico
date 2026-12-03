@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { signInWithPopup, signOut } from "firebase/auth";
 import { ArrowRight, ChefHat, LockKeyhole, Plus, Search, X } from "lucide-react";
 import { AdminSignIn } from "@/components/admin-sign-in";
 import { FilterSheet } from "@/components/filter-sheet";
@@ -13,8 +12,6 @@ import { ShareRecipeDialog } from "@/components/share-recipe-dialog";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import { authHeaders } from "@/lib/admin-api";
-import { createGoogleProvider, getFirebaseAuth } from "@/lib/firebase-client";
 import type { Recipe } from "@/lib/notion-recipes";
 import { featuredFirst, groupOf, GROUPS, matchesFilters, TIME_FILTERS } from "@/lib/recipe-browse";
 import { useBrowseState } from "@/lib/use-browse-state";
@@ -32,7 +29,8 @@ export function Carnet({ initialRecipes, loadError }: { initialRecipes: Recipe[]
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const { favorites } = useFavorites();
-  const { currentUser, isAdmin, setIsAdmin } = useSession();
+  const [shareOpen, setShareOpen] = useState(false);
+  const { currentUser, isAdmin, signOut, returnedFrom, clearReturn } = useSession();
   const browse = useBrowseState();
   const { group, time, query, tag, favoritesOnly } = browse;
   const searchInput = useRef<HTMLInputElement>(null);
@@ -58,7 +56,7 @@ export function Carnet({ initialRecipes, loadError }: { initialRecipes: Recipe[]
       async execute(input) {
         const recipeInput = input as Partial<Omit<Recipe, "id" | "emoji">>;
         if (!recipeInput.title?.trim()) throw new Error("Le nom de la recette est requis.");
-        const response = await fetch("/api/recipes", { method: "POST", headers: { "Content-Type": "application/json", ...await authHeaders() }, body: JSON.stringify({ ...recipeInput, emoji: "🍽️" }) });
+        const response = await fetch("/api/recipes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...recipeInput, emoji: "🍽️" }) });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Impossible d’enregistrer la recette.");
         setRecipes((current) => [data.recipe, ...current]);
@@ -68,6 +66,17 @@ export function Carnet({ initialRecipes, loadError }: { initialRecipes: Recipe[]
     }, { signal: lifecycle.signal })).catch(() => undefined);
     return () => lifecycle.abort();
   }, [isAdmin]);
+
+  // Back from Google: carry on with what the visitor was doing, or say why it did not work.
+  useEffect(() => {
+    if (!returnedFrom) return;
+    clearReturn();
+    queueMicrotask(() => {
+      if (!currentUser) setNotice("La connexion Google n’a pas abouti. Réessayez.");
+      else if (returnedFrom === "share") setShareOpen(true);
+      else if (!isAdmin) setNotice("Ce compte Google peut proposer des recettes, mais n’est pas autorisé à administrer le carnet.");
+    });
+  }, [returnedFrom, clearReturn, currentUser, isAdmin]);
 
   const categories = useMemo(() => Array.from(new Set(recipes.map((recipe) => recipe.category))), [recipes]);
   const tags = useMemo(() => Array.from(new Set(recipes.flatMap((recipe) => recipe.tag ? [recipe.tag] : []))), [recipes]);
@@ -82,8 +91,7 @@ export function Carnet({ initialRecipes, loadError }: { initialRecipes: Recipe[]
   const filteredRecipes = useMemo(() => featuredFirst(recipes.filter((recipe) => matchesFilters(recipe, { group, time, query, tag }) && (!favoritesOnly || favorites.includes(recipeKey(recipe))))),
     [recipes, group, time, query, tag, favoritesOnly, favorites]);
 
-  async function signInViewer() { await signInWithPopup(getFirebaseAuth(), createGoogleProvider()); }
-  async function logOut() { try { await signOut(getFirebaseAuth()); } finally { setIsAdmin(false); } }
+  async function logOut() { await signOut(); }
   function openEditor(recipe?: Recipe) { setEditingRecipe(recipe ?? null); setEditorOpen(true); }
   function recipeSaved(saved: Recipe, created: boolean) {
     setRecipes((current) => created ? [saved, ...current] : current.map((recipe) => recipe.id === saved.id ? { ...recipe, ...saved } : recipe));
@@ -113,7 +121,7 @@ export function Carnet({ initialRecipes, loadError }: { initialRecipes: Recipe[]
   return <>
     <a className="skip-link" href="#carnet">Aller aux recettes</a>
     <SiteHeader recipes={recipes}>
-      <ShareRecipeDialog user={currentUser} categories={categories} onSignIn={signInViewer} />
+      <ShareRecipeDialog user={currentUser} categories={categories} open={shareOpen} onOpenChange={setShareOpen} />
       {isAdmin ? <div className="admin-controls"><span><LockKeyhole size={14} /> Administrateur</span><button onClick={logOut}>Quitter</button></div>
         : currentUser && <div className="admin-controls viewer-controls"><span>Compte Google</span><button onClick={logOut}>Quitter</button></div>}
       {isAdmin && <ModerationDialog onPublished={(recipe) => { setRecipes((current) => [recipe, ...current]); setNotice("La recette proposée est maintenant publiée."); }} />}
@@ -176,6 +184,6 @@ export function Carnet({ initialRecipes, loadError }: { initialRecipes: Recipe[]
       </section>
       <aside className="closing-note"><ChefHat size={30} aria-hidden="true" /><p>Les meilleures recettes sont celles <em>que l’on partage.</em></p><span>Faites avec envie. Gardées avec soin.</span></aside>
     </main>
-    <SiteFooter>{!isAdmin && <AdminSignIn onAdmin={() => setIsAdmin(true)} />}</SiteFooter>
+    <SiteFooter>{!isAdmin && <AdminSignIn />}</SiteFooter>
   </>;
 }

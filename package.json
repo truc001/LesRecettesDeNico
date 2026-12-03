@@ -11,16 +11,15 @@
     "start": "next start",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/recipe-input.cjs tests/neon-store.cjs tests/admin.cjs tests/shopping-list.cjs tests/recipe-browse.cjs tests/cooking.cjs",
+    "test": "node --test tests/recipe-input.cjs tests/neon-store.cjs tests/admin.cjs tests/session.cjs tests/shopping-list.cjs tests/recipe-browse.cjs tests/cooking.cjs",
     "photos": "node tools/list-photos.cjs",
-    "db:migrate": "node tools/migrate-to-neon.mjs"
+    "db:schema": "node tools/apply-schema.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.0",
     "@vercel/analytics": "^2.0.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "firebase": "^12.19.0",
     "jose": "^6.2.12",
     "lucide-react": "^1.31.0",
     "next": "16.4.0",

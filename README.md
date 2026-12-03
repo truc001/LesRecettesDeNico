@@ -54,53 +54,43 @@ Le serveur valide chaque texte (`lib/recipe-input.ts`) et le schéma applique le
 
 Les propositions de la communauté sont limitées à **5 par compte Google et par 24 heures**. Le compteur `submission_limits` et la proposition sont écrits dans une seule instruction SQL, qui verrouille le compteur : deux envois simultanés ne peuvent pas dépasser la limite, et une proposition n’est jamais enregistrée sans être comptée. Une proposition validée devient une recette et une proposition refusée est supprimée ; dans les deux cas elle quitte `recipe_submissions`.
 
-Après toute modification de `db/schema.sql`, appliquez-la avec `npm run db:migrate` (voir ci-dessous) : le schéma est idempotent.
+Après toute modification de `db/schema.sql`, appliquez-la avec `DATABASE_URL='postgresql://…' npm run db:schema` : le schéma est idempotent.
 
 Les neuf recettes Notion d’origine gardent leurs identifiants. Le fichier `lib/notion-recipes.ts` est conservé comme archive d’import, sans servir de données de secours.
 
-### Bascule depuis Firestore
+### Historique
 
-Jusqu’en novembre 2026, les recettes étaient dans Cloud Firestore (projet `lesrecettesdenico-51466`). `npm run db:migrate` (`tools/migrate-to-neon.mjs`) applique le schéma, copie toutes les recettes de Firestore dans Neon en gardant leurs identifiants et leurs dates, puis vérifie que chacune est identique des deux côtés. Les propositions en attente et leurs compteurs, privés, ne sont copiés qu’avec un jeton Google administrateur. Le script ne supprime jamais rien dans Firestore et peut être relancé : il met à jour ce qui a changé entre-temps.
-
-```bash
-# Ce qui serait copié, sans écrire dans Neon :
-GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token) npm run db:migrate -- --dry-run
-# La copie :
-DATABASE_URL='postgresql://…' GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token) npm run db:migrate
-```
-
-Après la mise en production, Firestore n’est plus lu. Ses données restent en l’état comme sauvegarde ; `firestore.rules` et `firebase.json` décrivent encore cette base et pourront être retirés quand elle sera supprimée. Firebase reste utilisé pour la connexion Google.
+Jusqu’en novembre 2026, les recettes étaient dans Cloud Firestore (projet Firebase `lesrecettesdenico-51466`), puis copiées dans Neon. Depuis décembre 2026, le site n’utilise plus du tout Firebase : ni base, ni connexion, ni mesure d’audience.
 
 ## Administration avec Google
 
-La lecture du carnet est publique. Le serveur Vercel vérifie chaque jeton Firebase à partir des certificats publics Google, puis n’autorise les écritures et la modération qu’au compte administrateur. Aucun compte de service ni clé privée n’est nécessaire.
+La lecture du carnet est publique. La connexion Google est gérée par le serveur, sans Firebase ni script Google dans la page : `/api/auth/google` envoie le visiteur chez Google (flux OAuth « code » avec PKCE et `state`), `/api/auth/callback` échange le code, vérifie le jeton d’identité de Google (adresse vérifiée obligatoire), puis pose un cookie de session signé (`AUTH_SECRET`), `httpOnly`, valable 30 jours. Les écritures et la modération ne sont autorisées qu’au compte administrateur, et seulement depuis le site lui-même (contrôle de l’en-tête `Origin`).
 
 L’administrateur est défini à un seul endroit : `ADMIN_EMAIL` dans `lib/admin.ts`. Pour le changer, modifiez cette adresse et redéployez le site. L’ancienne variable `ADMIN_EMAILS` n’est plus lue et peut être retirée de Vercel.
 
 Depuis le site, l’administrateur peut ajouter, modifier et supprimer une recette, cocher « Le choix de Nico » et valider ou refuser les propositions. Chaque recette peut porter une étiquette libre (par exemple `deNico`), affichée sur sa carte et proposée comme filtre dans le carnet.
 
-1. Dans Firebase Authentication, activez le fournisseur **Google**.
-2. Ajoutez `localhost` et votre domaine Vercel dans **Authorized domains**.
-3. Dans Vercel, ajoutez les variables ci-dessous pour Production, Preview et Development. Les valeurs `NEXT_PUBLIC_FIREBASE_*` sont celles de l’application Web Firebase.
+1. Dans la console Google Cloud (projet `mesappsios`), **API et services → Identifiants → Créer des identifiants → ID client OAuth**, type « Application Web ».
+2. **URI de redirection autorisés** : `https://<domaine du site>/api/auth/callback` et `http://localhost:3000/api/auth/callback`. Les déploiements Preview de Vercel ont des adresses changeantes : la connexion n’y fonctionne pas, sauf à ajouter leur adresse.
+3. L’écran de consentement OAuth doit être « En production » (les champs d’application `openid email profile` ne demandent pas de validation par Google).
+4. Dans Vercel, ajoutez les variables ci-dessous pour Production, Preview et Development.
 
 ```bash
-NEXT_PUBLIC_FIREBASE_API_KEY=
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-NEXT_PUBLIC_FIREBASE_APP_ID=
-# Facultatif : active Firebase Analytics (avec consentement).
-NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# Clé de signature des cookies de session, 32 caractères minimum : openssl rand -base64 48
+AUTH_SECRET=
 # Chaîne de connexion Neon.
 DATABASE_URL=
 # Facultatif : adresse publique du site, si elle diffère du domaine de production Vercel.
 NEXT_PUBLIC_SITE_URL=
 ```
 
+La mesure d’audience passe par Vercel Analytics, sans cookie : aucun bandeau de consentement n’est nécessaire.
+
 ## Sécurité
 
-Chaque page reçoit une `Content-Security-Policy` avec un nonce propre à la requête (`proxy.ts`) : seuls les scripts du site, et ceux qu’ils chargent eux-mêmes (connexion Google, Analytics), peuvent s’exécuter. Les autres en-têtes de sécurité sont dans `next.config.ts`.
+Chaque page reçoit une `Content-Security-Policy` avec un nonce propre à la requête (`proxy.ts`) : seuls les scripts du site, et ceux qu’ils chargent eux-mêmes (Vercel Analytics), peuvent s’exécuter. Aucun script tiers n’est autorisé. Les autres en-têtes de sécurité sont dans `next.config.ts`.
 
 ## Déploiement
 

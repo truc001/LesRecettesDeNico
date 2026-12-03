@@ -1,4 +1,4 @@
--- Schéma Neon (Postgres) du carnet. Idempotent : « npm run db:migrate » le rejoue sans risque.
+-- Schéma Neon (Postgres) du carnet. Idempotent : « npm run db:schema » le rejoue sans risque.
 -- Les mêmes bornes sont vérifiées par lib/recipe-input.ts avant chaque écriture ;
 -- les contraintes ci-dessous les garantissent aussi pour une écriture directe en SQL.
 

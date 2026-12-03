@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { authHeaders } from "@/lib/admin-api";
 import type { Recipe } from "@/lib/notion-recipes";
 
 type Props = {
@@ -37,7 +36,7 @@ export function RecipeEditorDialog({ open, onOpenChange, recipe, categories, tag
     setBusy(true); setError("");
     const payload = { title: text("title"), category: text("category"), description: text("description"), duration: text("duration"), servings: text("servings"), ingredients: text("ingredients"), steps: text("steps"), contributor: text("contributor"), tag: text("tag"), emoji: recipe?.emoji ?? "🍽️", featured: form.get("featured") === "on" };
     try {
-      const response = await fetch("/api/recipes", { method: recipe ? "PATCH" : "POST", headers: { "Content-Type": "application/json", ...await authHeaders() }, body: JSON.stringify({ ...payload, ...(recipe ? { id: recipe.id } : {}) }) });
+      const response = await fetch("/api/recipes", { method: recipe ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ...(recipe ? { id: recipe.id } : {}) }) });
       const data = await response.json() as { recipe?: Recipe; error?: string };
       if (!response.ok || !data.recipe) throw new Error(data.error || "Impossible d’enregistrer cette recette pour le moment.");
       onSaved(data.recipe, !recipe);
@@ -51,7 +50,7 @@ export function RecipeEditorDialog({ open, onOpenChange, recipe, categories, tag
     if (!confirmingDelete) return setConfirmingDelete(true);
     setBusy(true); setError("");
     try {
-      const response = await fetch(`/api/recipes?id=${encodeURIComponent(String(recipe.id))}`, { method: "DELETE", headers: await authHeaders() });
+      const response = await fetch(`/api/recipes?id=${encodeURIComponent(String(recipe.id))}`, { method: "DELETE" });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Impossible de supprimer cette recette pour le moment.");
       onDeleted(recipe);

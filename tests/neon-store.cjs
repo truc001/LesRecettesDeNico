@@ -1,4 +1,4 @@
-// Runs the real data access code of lib/ and the migration script against an
+// Runs the real data access code of lib/ and the schema script against an
 // in-memory Postgres (PGlite) loaded with db/schema.sql.
 const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
@@ -82,30 +82,9 @@ test('a burst of proposals cannot exceed the limit', async () => {
  assert.equal(results.filter(result => result.status === 'fulfilled').length, 5);
 });
 
-test('the migration copies Firestore, then refreshes it on a second run', async () => {
- const { migrate } = await import('../tools/migrate-to-neon.mjs');
- const doc = (id, fields) => ({ name: 'projects/p/databases/(default)/documents/x/'+id, createTime: '2026-09-13T17:35:13Z', fields });
- const s = value => ({ stringValue: value });
- let title = 'Cake citron';
- const firestore = async url => {
-  const collection = new URL(url).pathname.split('/').at(-1);
-  const pages = {
-   recipes: [doc('notion-cake', { title:s(title), category:s('Pâtisserie'), description:s('Un cake'), duration:s('50 min'), servings:s('À préciser'), emoji:s('🍋'), ingredients:s('Farine'), steps:s('Cuire'), tag:s('deNico'), contributor:s(''), featured:{booleanValue:true}, createdAt:{timestampValue:'2026-09-13T17:35:13.999Z'} })],
-   recipeSubmissions: [doc('sub-1', { ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, s(v)])), status:s('pending'), submitterUid:s('uid-1'), createdAt:{timestampValue:'2026-11-12T08:00:00Z'} })],
-   submissionLimits: [doc('uid-1', { count:{integerValue:'1'}, windowStart:{timestampValue:new Date().toISOString()}, lastAt:{timestampValue:new Date().toISOString()} })],
-  };
-  return Response.json({ documents: pages[collection] });
- };
- const report = await migrate({ query: sql, fetch: firestore, accessToken: 'token', schema, log: () => {} });
- assert.equal(report.recipes, 1);
- assert.equal(report.submissions, 1);
- title = 'Cake citron pavot';
- await migrate({ query: sql, fetch: firestore, accessToken: 'token', schema, log: () => {} });
- const cake = (await recipes.listRecipes()).find(recipe => recipe.id === 'notion-cake');
- assert.equal(cake.title, 'Cake citron pavot');
- assert.equal(cake.tag, 'deNico');
- assert.equal(cake.contributor, undefined);
- assert.equal(cake.featured, true);
- assert.equal(cake.createdAt, '2026-09-13T17:35:13.999Z');
- assert.ok((await submissions.listSubmissions()).some(submission => submission.id === 'sub-1' && submission.submitterUid === 'uid-1'));
+test('the schema file splits into statements that replay without error', async () => {
+ const { schemaStatements } = await import('../tools/apply-schema.mjs');
+ const statements = schemaStatements(schema);
+ assert.ok(statements.length > 3);
+ for (const statement of statements) await sql(statement);
 });

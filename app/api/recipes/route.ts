@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import { readJsonBody, signInRequired } from "@/lib/api-request";
 import { isAdmin } from "@/lib/admin";
 import { StoreError } from "@/lib/db";
-import { getFirebaseUser } from "@/lib/firebase-token";
+import { getSessionUser } from "@/lib/session";
 import { assertAllowedKeys, parseRecipeInput, parseRecipeTag, RecipeInputError } from "@/lib/recipe-input";
 import { createRecipe, deleteRecipe, updateRecipe } from "@/lib/recipes-store";
 import { getRecipes, RECIPES_TAG } from "@/lib/recipes-cache";
@@ -18,7 +18,7 @@ function errorResponse(error: unknown) {
 }
 /** Null when the caller is the administrator, else the response refusing them. */
 async function refuseUnlessAdmin(request: Request) {
-  const user = await getFirebaseUser(request);
+  const user = await getSessionUser(request);
   if (!user) return signInRequired();
   return isAdmin(user) ? null : Response.json({ error: "Accès administrateur requis." }, { status: 403 });
 }

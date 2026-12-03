@@ -2,12 +2,12 @@ import { revalidateTag } from "next/cache";
 import { signInRequired } from "@/lib/api-request";
 import { isAdmin } from "@/lib/admin";
 import { StoreError } from "@/lib/db";
-import { getFirebaseUser } from "@/lib/firebase-token";
+import { getSessionUser } from "@/lib/session";
 import { moderateSubmission } from "@/lib/submissions-store";
 import { RECIPES_TAG } from "@/lib/recipes-cache";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getFirebaseUser(request);
+  const user = await getSessionUser(request);
   if (!user) return signInRequired();
   if (!isAdmin(user)) return Response.json({ error: "Accès administrateur requis." }, { status: 403 });
   const { id } = await params;
