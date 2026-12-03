@@ -6,7 +6,6 @@ import { connection } from "next/server";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { FavoriteButton } from "@/components/favorite-button";
 import { RecipeReading } from "@/components/recipe-reading";
-import { RecipeViewTracker } from "@/components/recipe-view-tracker";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { groupOf, GROUPS, totalMinutes } from "@/lib/recipe-browse";
@@ -100,7 +99,6 @@ export default async function RecipePage(props: Props) {
         })}</div>
         <Link className="see-all" href={categoryPath(moment.id)}>Toutes les recettes : {moment.label} <ArrowRight size={16} aria-hidden="true" /></Link>
       </aside>}
-      <RecipeViewTracker id={String(recipe.id)} title={recipe.title} category={recipe.category} />
       {/* Recipe text never contains "<" (see lib/recipe-input.ts); escaped anyway. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
     </main>

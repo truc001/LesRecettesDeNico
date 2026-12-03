@@ -4,7 +4,6 @@ import { useCallback, useState } from "react";
 import { Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { getFirebaseAuth } from "@/lib/firebase-client";
 import type { Recipe } from "@/lib/notion-recipes";
 import type { RecipeSubmission } from "@/lib/submissions-store";
 
@@ -17,9 +16,7 @@ export function ModerationDialog({ onPublished }: { onPublished: (recipe: Recipe
   const loadSubmissions = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const token = await getFirebaseAuth().currentUser?.getIdToken();
-      if (!token) throw new Error("Session administrateur expirée.");
-      const response = await fetch("/api/submissions", { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch("/api/submissions", { cache: "no-store" });
       const data = await response.json() as { submissions?: RecipeSubmission[]; error?: string };
       if (!response.ok) throw new Error(data.error || "Impossible de charger les propositions.");
       setSubmissions(data.submissions ?? []);
@@ -30,9 +27,7 @@ export function ModerationDialog({ onPublished }: { onPublished: (recipe: Recipe
   async function moderate(submission: RecipeSubmission, action: "approve" | "reject") {
     setBusyId(submission.id); setError("");
     try {
-      const token = await getFirebaseAuth().currentUser?.getIdToken();
-      if (!token) throw new Error("Session administrateur expirée.");
-      const response = await fetch(`/api/submissions/${encodeURIComponent(submission.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ action }) });
+      const response = await fetch(`/api/submissions/${encodeURIComponent(submission.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const data = await response.json() as { recipe?: Recipe; error?: string };
       if (!response.ok) throw new Error(data.error || "Impossible de traiter cette proposition.");
       setSubmissions((current) => current.filter((item) => item.id !== submission.id));
